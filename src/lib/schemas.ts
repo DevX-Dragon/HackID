@@ -1,0 +1,83 @@
+import { z } from "zod";
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9_-]{2,29}$/, "3–30 characters: letters, numbers, dashes and underscores");
+
+const httpUrl = z
+  .string()
+  .trim()
+  .max(200)
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), "Must start with http:// or https://");
+
+const tag = z.string().trim().min(1).max(24);
+
+export const profilePatchSchema = z
+  .object({
+    display_name: z.string().trim().min(1).max(60),
+    username: usernameSchema,
+    bio: z.string().trim().max(280).nullable(),
+    country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable(),
+    skills: z.array(tag).max(12),
+    interests: z.array(tag).max(12),
+    social_links: z
+      .object({
+        github: z.string().trim().max(60).regex(/^[A-Za-z0-9-]*$/).optional(),
+        website: httpUrl.optional().or(z.literal("")),
+        twitter: z.string().trim().max(30).regex(/^[A-Za-z0-9_]*$/).optional(),
+        mastodon: httpUrl.optional().or(z.literal(""))
+      })
+      .strict(),
+    public: z
+      .object({
+        is_public: z.boolean(),
+        show_slack: z.boolean(),
+        show_country: z.boolean(),
+        show_bio: z.boolean(),
+        show_skills: z.boolean(),
+        show_interests: z.boolean(),
+        show_projects: z.boolean(),
+        show_avatar: z.boolean()
+      })
+      .strict()
+  })
+  .partial()
+  .strict();
+
+export type ProfilePatch = z.infer<typeof profilePatchSchema>;
+
+export const cardPatchSchema = z
+  .object({
+    template: z.enum(["classic", "developer", "minimal", "creative"]),
+    theme: z.enum(["light", "dark"]),
+    accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    layout: z.enum(["horizontal", "vertical"]),
+    visibility_settings: z
+      .object({ country: z.boolean(), member_since: z.boolean(), username: z.boolean() })
+      .strict()
+  })
+  .partial()
+  .strict();
+
+export const projectSchema = z
+  .object({
+    title: z.string().trim().min(1).max(80),
+    description: z.string().trim().max(400).nullable().optional(),
+    url: httpUrl.nullable().optional()
+  })
+  .strict();
+
+export const reportSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
+
+export const adminVerificationSchema = z.object({ action: z.enum(["revoke", "restore"]) }).strict();
+
+export const membersQuerySchema = z.object({
+  q: z.string().trim().max(60).optional(),
+  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
+  skill: z.string().trim().max(24).optional(),
+  interest: z.string().trim().max(24).optional(),
+  page: z.coerce.number().int().min(1).max(500).default(1)
+});

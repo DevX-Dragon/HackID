@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face { font-family: "Phantom Sans"; src: url("/fonts/Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Phantom Sans"; src: url("/fonts/Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Phantom Sans"; src: url("/fonts/Semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Phantom Sans"; src: url("/fonts/Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: 249 250 252;
+  --surface: 255 255 255;
+  --raised: 241 244 248;
+  --line: 224 230 237;
+  --ink: 31 45 61;
+  --sub: 101 119 140;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 19 24 33;
+  --surface: 27 34 46;
+  --raised: 36 45 60;
+  --line: 52 63 80;
+  --ink: 242 245 249;
+  --sub: 158 171 189;
+  color-scheme: dark;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-bg text-ink font-sans antialiased; font-feature-settings: "ss01", "kern"; }
+::selection { background: #ec375033; }
+:focus-visible { outline: 2px solid #ec3750; outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(26px) rotate(-3deg) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.animate-deal { animation: deal 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

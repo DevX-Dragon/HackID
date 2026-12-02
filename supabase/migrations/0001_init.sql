@@ -57,6 +57,7 @@ create table verification_records (
   id uuid primary key default gen_random_uuid(),
   profile_id uuid not null unique references profiles(id) on delete cascade,
   verification_token_hash text not null unique,
+  verification_token_enc text not null,
   verification_status text not null default 'not_verified'
     check (verification_status in ('verified','pending','not_verified','revoked')),
   verified_at timestamptz,

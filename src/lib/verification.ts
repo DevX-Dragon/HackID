@@ -11,19 +11,7 @@ export function toDisplayStatus(provider: ProviderStatus): Exclude<VerificationD
   return "not_verified";
 }
 
-export const providerLabels: Record<ProviderStatus, string> = {
-  needs_submission: "Verification not submitted",
-  pending: "Verification pending",
-  verified: "Verified",
-  ineligible: "Not eligible"
-};
-
-export const displayLabels: Record<VerificationDisplay, string> = {
-  verified: "Verified",
-  pending: "Pending",
-  not_verified: "Not verified",
-  revoked: "Revoked"
-};
+export { providerLabels, displayLabels } from "./labels";
 
 export function newVerificationToken() {
   const raw = randomToken(32);

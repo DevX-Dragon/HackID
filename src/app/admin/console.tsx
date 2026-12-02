@@ -6,7 +6,7 @@ import { VerificationBadge } from "@/components/card/verification-badge";
 import { Button } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/panel";
 import { formatDate } from "@/lib/utils";
-import { providerLabels } from "@/lib/verification";
+import { providerLabels } from "@/lib/labels";
 import type { VerificationDisplay } from "@/types";
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);

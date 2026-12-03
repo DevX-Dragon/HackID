@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import { db, must } from "./db";
 import type { HcaIdentity } from "./hca";
+import { memo } from "./memo";
 import type { ProfilePatch } from "./schemas";
 import { applyProviderStatus, newVerificationToken, tokenFromEnc, verifyUrl } from "./verification";
 import type { CardData, CardSettings, PublicProfileSettings, VerificationDisplay } from "@/types";
@@ -133,11 +134,11 @@ export async function logActivity(profileId: string | null, kind: string, detail
   await db().from("activity_events").insert({ profile_id: profileId, kind, detail: detail ?? null });
 }
 
-export async function getOverview(profileId: string) {
+export const getOverview = memo(async (profileId: string) => {
   const [profile, membership, record, card, pub, projects, activity] = await Promise.all([
     db().from("profiles").select("*").eq("id", profileId).single(),
     db().from("memberships").select("*").eq("profile_id", profileId).single(),
-    db().from("verification_records").select("verification_status, verified_at").eq("profile_id", profileId).single(),
+    db().from("verification_records").select("verification_status, verified_at, verification_token_enc").eq("profile_id", profileId).single(),
     db().from("card_customizations").select("*").eq("profile_id", profileId).single(),
     db().from("public_profiles").select("*").eq("profile_id", profileId).single(),
     db().from("projects").select("id, title, description, url, created_at").eq("profile_id", profileId).order("created_at", { ascending: false }),
@@ -152,7 +153,7 @@ export async function getOverview(profileId: string) {
     projects: projects.data ?? [],
     activity: activity.data ?? []
   };
-}
+});
 
 export function profileCompletion(o: Awaited<ReturnType<typeof getOverview>>) {
   const p = o.profile;
@@ -179,8 +180,7 @@ export async function makeQr(token: string, dark = "#1f2d3d", light = "#ffffff")
 
 export async function getCardData(profileId: string): Promise<CardData> {
   const o = await getOverview(profileId);
-  const { data: rec } = await db().from("verification_records").select("verification_token_enc").eq("profile_id", profileId).single();
-  const token = tokenFromEnc(rec!.verification_token_enc);
+  const token = tokenFromEnc(o.record.verification_token_enc);
   return {
     displayName: o.profile.display_name,
     username: o.profile.username,

@@ -46,7 +46,7 @@ function palette(s: CardSettings) {
 function Avatar({ data, size, shape, ring }: { data: CardData; size: number; shape: string; ring?: string }) {
   const style = { width: size, height: size, borderRadius: shape, boxShadow: ring ? `0 0 0 6px ${ring}` : undefined };
   return data.avatarUrl ? (
-    <img src={data.avatarUrl} alt="" crossOrigin="anonymous" style={{ ...style, objectFit: "cover", background: "#e0e6ed" }} />
+    <img src={data.avatarUrl} alt="" referrerPolicy="no-referrer" style={{ ...style, objectFit: "cover", background: "#e0e6ed" }} />
   ) : (
     <div style={{ ...style, background: "#e0e6ed", color: "#5b6b80", display: "grid", placeItems: "center", fontSize: size * 0.36, fontWeight: 700 }}>
       {initials(data.displayName)}
@@ -138,7 +138,8 @@ export const IdCard = forwardRef<HTMLDivElement, Props>(({ data, settings }, ref
         style={{
           position: "absolute",
           inset: "0 0 112px 0",
-          padding: vertical ? "64px 48px 24px" : "44px 56px 20px 64px",
+          padding: vertical ? "64px 48px 24px" : "40px 56px 16px 64px",
+          overflow: "hidden",
           display: "flex",
           flexDirection: vertical ? "column" : "row",
           alignItems: vertical ? "flex-start" : "stretch",
@@ -146,10 +147,10 @@ export const IdCard = forwardRef<HTMLDivElement, Props>(({ data, settings }, ref
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: vertical ? "flex-start" : "center", gap: 16 }}>
-          <Avatar data={data} size={vertical ? 190 : 210} shape={shape} ring={creative ? "#ffffff55" : undefined} />
+          <Avatar data={data} size={vertical ? 190 : 168} shape={shape} ring={creative ? "#ffffff55" : undefined} />
           {!vertical && (
-            <div style={{ background: "#fff", padding: 10, borderRadius: 18, boxShadow: `0 0 0 2px ${p.line}` }}>
-              <img src={data.qrDataUrl} alt="QR code linking to this member's verification page" width={150} height={150} style={{ display: "block" }} />
+            <div style={{ background: "#fff", padding: 8, borderRadius: 16, boxShadow: `0 0 0 2px ${p.line}` }}>
+              <img src={data.qrDataUrl} alt="QR code linking to this member's verification page" width={124} height={124} style={{ display: "block" }} />
             </div>
           )}
         </div>
@@ -211,10 +212,10 @@ export const IdCard = forwardRef<HTMLDivElement, Props>(({ data, settings }, ref
           </span>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 24, fontWeight: 700, color: status.color, lineHeight: 1.1 }}>{status.label}</div>
-            <div style={{ fontSize: 15, opacity: 0.85, whiteSpace: "nowrap" }}>Status from Hack Club Auth</div>
+            <div style={{ fontSize: 15, opacity: 0.85, whiteSpace: "nowrap" }}>{vertical ? "Via Hack Club Auth" : "Status from Hack Club Auth"}</div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, textAlign: "right", opacity: 0.85, lineHeight: 1.25 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: vertical ? 13 : 14, textAlign: "right", opacity: 0.85, lineHeight: 1.25 }}>
           <Lock size={16} style={{ flexShrink: 0 }} />
           <span>
             Community-built.

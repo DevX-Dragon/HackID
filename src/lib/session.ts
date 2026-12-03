@@ -3,6 +3,7 @@ import { randomToken, sha256, sign, safeEqual, encrypt, decrypt } from "./crypto
 import { db } from "./db";
 import { isProd } from "./env";
 import { refreshTokens, accessExpiry, HcaError } from "./hca";
+import { memo } from "./memo";
 import type { SessionUser } from "@/types";
 
 export const SESSION_COOKIE = "hid_session";
@@ -50,9 +51,7 @@ function readCookie(): string | null {
   return raw;
 }
 
-export async function getSession(): Promise<(SessionUser & { sessionId: string }) | null> {
-  const raw = readCookie();
-  if (!raw) return null;
+const loadSession = memo(async (raw: string): Promise<(SessionUser & { sessionId: string }) | null> => {
   const { data: row } = await db()
     .from("sessions")
     .select("id, profile_id, expires_at")
@@ -66,6 +65,12 @@ export async function getSession(): Promise<(SessionUser & { sessionId: string }
     isAdmin: !!admin,
     adminRole: (admin?.role as "moderator" | "admin" | undefined) ?? null
   };
+});
+
+export async function getSession(): Promise<(SessionUser & { sessionId: string }) | null> {
+  const raw = readCookie();
+  if (!raw) return null;
+  return loadSession(raw);
 }
 
 export async function destroySession() {

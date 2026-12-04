@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { db, must } from "./db";
 import type { HcaIdentity } from "./hca";
 import { memo } from "./memo";
+import { cleanTerm, hackIdFragment } from "./search";
 import type { ProfilePatch } from "./schemas";
 import { applyProviderStatus, newVerificationToken, tokenFromEnc, verifyUrl } from "./verification";
 import type { CardData, CardSettings, PublicProfileSettings, VerificationDisplay } from "@/types";
@@ -141,7 +142,7 @@ export const getOverview = memo(async (profileId: string) => {
     db().from("verification_records").select("verification_status, verified_at, verification_token_enc").eq("profile_id", profileId).single(),
     db().from("card_customizations").select("*").eq("profile_id", profileId).single(),
     db().from("public_profiles").select("*").eq("profile_id", profileId).single(),
-    db().from("projects").select("id, title, description, url, created_at").eq("profile_id", profileId).order("created_at", { ascending: false }),
+    db().from("projects").select("id, title, description, url, image_url, created_at").eq("profile_id", profileId).order("created_at", { ascending: false }),
     db().from("activity_events").select("kind, detail, created_at").eq("profile_id", profileId).order("created_at", { ascending: false }).limit(6)
   ]);
   return {
@@ -236,6 +237,7 @@ export interface PublicMember {
   skills: string[];
   interests: string[];
   verification: VerificationDisplay;
+  hackid: string;
 }
 
 async function toPublicMember(profileId: string, pub: PublicProfileSettings & { username: string }): Promise<PublicMember & { hackid: string }> {
@@ -257,15 +259,52 @@ async function toPublicMember(profileId: string, pub: PublicProfileSettings & { 
   };
 }
 
+const DIRECTORY_SELECT =
+  "id, username, display_name, avatar_url, country, bio, skills, interests, public_profiles!inner(is_public, show_in_directory, show_avatar, show_country, show_bio, show_skills, show_interests), verification_records(verification_status), memberships(hackid)";
+
+const one = <T,>(v: T | T[] | null | undefined): T | undefined => (Array.isArray(v) ? v[0] : v ?? undefined);
+
+function directoryRow(row: any): PublicMember {
+  const pub = one<any>(row.public_profiles);
+  return {
+    username: row.username,
+    display_name: row.display_name,
+    avatar_url: pub.show_avatar ? row.avatar_url : null,
+    country: pub.show_country ? row.country : null,
+    bio: pub.show_bio ? row.bio : null,
+    skills: pub.show_skills ? row.skills : [],
+    interests: pub.show_interests ? row.interests : [],
+    verification: (one<any>(row.verification_records)?.verification_status ?? "not_verified") as VerificationDisplay,
+    hackid: one<any>(row.memberships)?.hackid ?? ""
+  };
+}
+
+/** Members who are public AND opted in to the directory. Every directory query starts here. */
+function directoryQuery(withCount = false) {
+  return db()
+    .from("profiles")
+    .select(DIRECTORY_SELECT, withCount ? { count: "exact" } : undefined)
+    .eq("public_profiles.is_public", true)
+    .eq("public_profiles.show_in_directory", true);
+}
+
 export async function listPublicMembers(q: { q?: string; country?: string; skill?: string; interest?: string; page: number }) {
   const pageSize = 24;
-  let query = db()
-    .from("profiles")
-    .select("id, username, display_name, avatar_url, country, bio, skills, interests, public_profiles!inner(is_public, show_avatar, show_country, show_bio, show_skills, show_interests), verification_records(verification_status)", { count: "exact" })
-    .eq("public_profiles.is_public", true);
+  let query = directoryQuery(true);
   if (q.q) {
-    const term = q.q.replace(/[%,()*]/g, " ").trim();
-    if (term) query = query.or(`display_name.ilike.%${term}%,username.ilike.%${term}%`);
+    const term = cleanTerm(q.q);
+    if (term) {
+      const clauses = [`display_name.ilike.%${term}%`, `username.ilike.%${term}%`];
+      const frag = hackIdFragment(q.q);
+      if (frag) {
+        // HackID lives on memberships; resolve matching profile ids, then filter the (already
+        // public + listed) directory query by them, so unlisted members can't be found this way.
+        const { data: hits } = await db().from("memberships").select("profile_id").ilike("hackid", `%${frag}%`).limit(50);
+        const ids = (hits ?? []).map((h: any) => h.profile_id as string);
+        if (ids.length) clauses.push(`id.in.(${ids.join(",")})`);
+      }
+      query = query.or(clauses.join(","));
+    }
   }
   if (q.country) query = query.eq("country", q.country).eq("public_profiles.show_country", true);
   if (q.skill) query = query.contains("skills", [q.skill]).eq("public_profiles.show_skills", true);
@@ -273,21 +312,31 @@ export async function listPublicMembers(q: { q?: string; country?: string; skill
   const from = (q.page - 1) * pageSize;
   const { data, error, count } = await query.order("created_at", { ascending: false }).range(from, from + pageSize - 1);
   if (error) throw new Error(error.message);
-  const members: PublicMember[] = (data ?? []).map((row: any) => {
-    const pub = row.public_profiles;
-    const rec = Array.isArray(row.verification_records) ? row.verification_records[0] : row.verification_records;
-    return {
-      username: row.username,
-      display_name: row.display_name,
-      avatar_url: pub.show_avatar ? row.avatar_url : null,
-      country: pub.show_country ? row.country : null,
-      bio: pub.show_bio ? row.bio : null,
-      skills: pub.show_skills ? row.skills : [],
-      interests: pub.show_interests ? row.interests : [],
-      verification: (rec?.verification_status ?? "not_verified") as VerificationDisplay
-    };
-  });
-  return { members, total: count ?? 0, pageSize };
+  return { members: (data ?? []).map(directoryRow), total: count ?? 0, pageSize };
+}
+
+/** Admin-curated members, newest feature first. Only returns members who are still public and listed. */
+export async function listFeaturedMembers(limit = 6): Promise<PublicMember[]> {
+  const { data: picks } = await db()
+    .from("public_profiles")
+    .select("profile_id")
+    .eq("is_public", true)
+    .eq("show_in_directory", true)
+    .not("featured_at", "is", null)
+    .order("featured_at", { ascending: false })
+    .limit(limit);
+  const ids = (picks ?? []).map((p: any) => p.profile_id as string);
+  if (!ids.length) return [];
+  const { data, error } = await directoryQuery().in("id", ids);
+  if (error) throw new Error(error.message);
+  const byId = new Map((data ?? []).map((r: any) => [r.id as string, directoryRow(r)]));
+  return ids.map((id) => byId.get(id)).filter(Boolean) as PublicMember[];
+}
+
+export async function listRecentMembers(limit = 6): Promise<PublicMember[]> {
+  const { data, error } = await directoryQuery().order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(directoryRow);
 }
 
 export async function getPublicProfile(username: string) {
@@ -295,9 +344,9 @@ export async function getPublicProfile(username: string) {
   if (!pub) return null;
   const base = await toPublicMember(pub.profile_id, pub);
   const [{ data: profile }, { data: projects }, { data: card }, { data: membership }, { data: rec }] = await Promise.all([
-    db().from("profiles").select("social_links, slack_id").eq("id", pub.profile_id).single(),
+    db().from("profiles").select("social_links, slack_id, cover_url").eq("id", pub.profile_id).single(),
     pub.show_projects
-      ? db().from("projects").select("id, title, description, url").eq("profile_id", pub.profile_id).order("created_at", { ascending: false })
+      ? db().from("projects").select("id, title, description, url, image_url").eq("profile_id", pub.profile_id).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as any[] }),
     db().from("card_customizations").select("*").eq("profile_id", pub.profile_id).single(),
     db().from("memberships").select("member_since").eq("profile_id", pub.profile_id).single(),
@@ -309,7 +358,8 @@ export async function getPublicProfile(username: string) {
     profileId: pub.profile_id as string,
     slack_id: pub.show_slack ? (profile!.slack_id as string | null) : null,
     social_links: (profile!.social_links ?? {}) as Record<string, string>,
-    projects: (projects ?? []) as { id: string; title: string; description: string | null; url: string | null }[],
+    cover_url: (profile!.cover_url ?? null) as string | null,
+    projects: (projects ?? []) as { id: string; title: string; description: string | null; url: string | null; image_url: string | null }[],
     card: {
       displayName: base.display_name,
       username: base.username,

@@ -40,7 +40,9 @@ export const profilePatchSchema = z
         show_skills: z.boolean(),
         show_interests: z.boolean(),
         show_projects: z.boolean(),
-        show_avatar: z.boolean()
+        show_avatar: z.boolean(),
+        // Optional so older clients that don't send it keep working.
+        show_in_directory: z.boolean().optional()
       })
       .strict()
   })
@@ -69,6 +71,10 @@ export const projectSchema = z
     url: httpUrl.nullable().optional()
   })
   .strict();
+
+export const projectPatchSchema = projectSchema.partial().refine((v) => Object.keys(v).length > 0, "Nothing to update");
+
+export const featuredSchema = z.object({ featured: z.boolean() }).strict();
 
 export const reportSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
 

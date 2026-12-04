@@ -1,5 +1,3 @@
-console.log("SUPABASE_URL:", JSON.stringify(process.env.NEXT_PUBLIC_SUPABASE_URL));
-
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { mustEnv } from "./env";
 

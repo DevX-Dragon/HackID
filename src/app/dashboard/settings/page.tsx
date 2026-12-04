@@ -25,6 +25,7 @@ export default async function SettingsPage() {
         twitter: o.profile.social_links?.twitter ?? "",
         mastodon: o.profile.social_links?.mastodon ?? ""
       }}
+      coverUrl={o.profile.cover_url ?? null}
       pub={o.pub}
       projects={o.projects as any}
     />

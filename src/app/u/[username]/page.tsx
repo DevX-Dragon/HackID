@@ -43,6 +43,9 @@ export default async function PublicProfile({ params }: { params: { username: st
     <>
       <SiteHeader />
       <main className="mx-auto max-w-5xl px-5 pb-10 pt-4">
+        {p.cover_url && (
+          <img src={p.cover_url} alt="" className="mb-8 aspect-[3/1] w-full rounded-card object-cover shadow-card" />
+        )}
         <div className="grid gap-10 lg:grid-cols-[1fr_1.15fr]">
           <section>
             <div className="flex items-center gap-5">
@@ -104,10 +107,13 @@ export default async function PublicProfile({ params }: { params: { username: st
             <h2 className="text-2xl font-bold tracking-tight">Projects</h2>
             <ul className="mt-5 grid gap-4 sm:grid-cols-2">
               {p.projects.map((x) => (
-                <li key={x.id} className="rounded-card bg-surface p-6 shadow-card">
+                <li key={x.id} className="overflow-hidden rounded-card bg-surface shadow-card">
+                  {x.image_url && <img src={x.image_url} alt="" loading="lazy" className="aspect-video w-full object-cover" />}
+                  <div className="p-6">
                   <h3 className="text-lg font-semibold">{x.title}</h3>
                   {x.description && <p className="mt-1 text-sub">{x.description}</p>}
                   {safeHref(x.url ?? undefined) && <a href={x.url!} rel="noopener noreferrer nofollow ugc" className="mt-3 inline-block break-all text-sm font-semibold text-red">{x.url!.replace(/^https?:\/\//, "")}</a>}
+                  </div>
                 </li>
               ))}
             </ul>

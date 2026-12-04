@@ -47,6 +47,7 @@ export interface PublicProfileSettings {
   show_projects: boolean;
   show_avatar: boolean;
   show_in_directory: boolean;
+  show_badges: boolean;
 }
 
 export type { ProviderStatus };

@@ -49,6 +49,12 @@ export async function requireAdmin() {
   return s;
 }
 
+export async function requireFullAdmin() {
+  const s = await requireAdmin();
+  if (s.adminRole !== "admin") throw new ApiError(403, "Only admins can do this");
+  return s;
+}
+
 export async function limit(req: Request, name: string, windowSeconds: number, max: number, extra?: string) {
   const ok = await allow(`${name}:${extra ?? clientIp(req)}`, windowSeconds, max);
   if (!ok) throw new ApiError(429, "Too many requests, try again shortly", "rate_limited");

@@ -42,7 +42,8 @@ export const profilePatchSchema = z
         show_projects: z.boolean(),
         show_avatar: z.boolean(),
         // Optional so older clients that don't send it keep working.
-        show_in_directory: z.boolean().optional()
+        show_in_directory: z.boolean().optional(),
+        show_badges: z.boolean().optional()
       })
       .strict()
   })
@@ -73,6 +74,14 @@ export const projectSchema = z
   .strict();
 
 export const projectPatchSchema = projectSchema.partial().refine((v) => Object.keys(v).length > 0, "Nothing to update");
+
+export const issueBadgeSchema = z
+  .object({ badge_id: z.string().uuid(), note: z.string().trim().max(200).nullable().optional() })
+  .strict();
+
+export const awardActionSchema = z
+  .object({ action: z.enum(["revoke", "restore"]), reason: z.string().trim().max(200).nullable().optional() })
+  .strict();
 
 export const featuredSchema = z.object({ featured: z.boolean() }).strict();
 

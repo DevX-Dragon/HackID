@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { db, must } from "./db";
 import type { HcaIdentity } from "./hca";
 import { memo } from "./memo";
+import { awardVerifiedBadges, getMemberBadges } from "./badges";
 import { cleanTerm, hackIdFragment } from "./search";
 import type { ProfilePatch } from "./schemas";
 import { applyProviderStatus, newVerificationToken, tokenFromEnc, verifyUrl } from "./verification";
@@ -127,6 +128,12 @@ export async function upsertFromIdentity(identity: HcaIdentity) {
   }
 
   if (identity.verificationStatus) await applyProviderStatus(profileId, identity.verificationStatus);
+  // Verified badges come from data we hold; a failure here must never block sign-in.
+  try {
+    await awardVerifiedBadges({ profileId });
+  } catch (e) {
+    console.error("verified badge award failed", e);
+  }
   await logActivity(profileId, created ? "account_created" : "signed_in");
   return { profileId, created, slackConflict, slackMissing: !identity.slackId };
 }
@@ -343,14 +350,15 @@ export async function getPublicProfile(username: string) {
   const { data: pub } = await db().from("public_profiles").select("*").eq("username", username).eq("is_public", true).maybeSingle();
   if (!pub) return null;
   const base = await toPublicMember(pub.profile_id, pub);
-  const [{ data: profile }, { data: projects }, { data: card }, { data: membership }, { data: rec }] = await Promise.all([
+  const [{ data: profile }, { data: projects }, { data: card }, { data: membership }, { data: rec }, badges] = await Promise.all([
     db().from("profiles").select("social_links, slack_id, cover_url").eq("id", pub.profile_id).single(),
     pub.show_projects
       ? db().from("projects").select("id, title, description, url, image_url").eq("profile_id", pub.profile_id).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] as any[] }),
     db().from("card_customizations").select("*").eq("profile_id", pub.profile_id).single(),
     db().from("memberships").select("member_since").eq("profile_id", pub.profile_id).single(),
-    db().from("verification_records").select("verification_token_enc").eq("profile_id", pub.profile_id).single()
+    db().from("verification_records").select("verification_token_enc").eq("profile_id", pub.profile_id).single(),
+    pub.show_badges ? getMemberBadges(pub.profile_id) : Promise.resolve([])
   ]);
   const qr = await makeQr(tokenFromEnc(rec!.verification_token_enc));
   return {
@@ -359,6 +367,7 @@ export async function getPublicProfile(username: string) {
     slack_id: pub.show_slack ? (profile!.slack_id as string | null) : null,
     social_links: (profile!.social_links ?? {}) as Record<string, string>,
     cover_url: (profile!.cover_url ?? null) as string | null,
+    badges: badges.map((b) => ({ id: b.id, name: b.badge.name, description: b.badge.description, icon: b.badge.icon, color: b.badge.color, source: b.source, issued_at: b.issued_at })),
     projects: (projects ?? []) as { id: string; title: string; description: string | null; url: string | null; image_url: string | null }[],
     card: {
       displayName: base.display_name,

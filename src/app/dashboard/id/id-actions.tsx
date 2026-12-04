@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Download, Loader2, Paintbrush, Share2 } from "lucide-react";
+import { Check, Copy, Download, Loader2, Paintbrush, QrCode, Share2 } from "lucide-react";
 import { toPng } from "html-to-image";
 import { CardFrame } from "@/components/card/card-frame";
 import { CARD_H, CARD_W, IdCard } from "@/components/card/id-card";
@@ -66,6 +66,9 @@ export function IdActions({ card, publicUrl }: { card: CardData; publicUrl: stri
         <Button variant="secondary" onClick={copy}>
           {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />} {copied ? "Copied" : "Copy profile link"}
         </Button>
+        <Link href="/dashboard/checkin" className={linkButtonClass("secondary")}>
+          <QrCode size={18} aria-hidden /> Event check-in code
+        </Link>
         <Link href="/dashboard/customize" className={linkButtonClass("ghost")}>
           <Paintbrush size={18} aria-hidden /> Customize
         </Link>

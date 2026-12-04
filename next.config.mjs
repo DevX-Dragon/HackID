@@ -11,7 +11,14 @@ const nextConfig = {
   poweredByHeader: false,
   experimental: { serverComponentsExternalPackages: ["sharp"] },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Only the organizer scanner may use the camera. Later matching rules override earlier ones.
+      {
+        source: "/dashboard/events/:id/scan",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" }]
+      }
+    ];
   }
 };
 

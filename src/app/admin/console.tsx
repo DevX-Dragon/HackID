@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Award, Eye, EyeOff, Search, Sparkles } from "lucide-react";
+import { Award, CalendarDays, Eye, EyeOff, Search, Sparkles } from "lucide-react";
 import { VerificationBadge } from "@/components/card/verification-badge";
 import { Button } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/panel";
@@ -90,6 +90,11 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
                     <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/visibility`, { is_public: !pub?.is_public })}>
                       {pub?.is_public ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />} {pub?.is_public ? "Hide" : "Unhide"}
                     </Button>
+                    {role === "admin" && (
+                      <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/organizer`, { organizer: !(Array.isArray(m.event_organizers) ? m.event_organizers.length : m.event_organizers) })}>
+                        <CalendarDays size={15} aria-hidden /> {(Array.isArray(m.event_organizers) ? m.event_organizers.length : m.event_organizers) ? "Remove organizer" : "Make organizer"}
+                      </Button>
+                    )}
                     {role === "admin" && (
                       <Button size="sm" variant="secondary" onClick={() => setOpenBadges(openBadges === m.id ? null : m.id)} aria-expanded={openBadges === m.id}>
                         <Award size={15} aria-hidden /> Badges

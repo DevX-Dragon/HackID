@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IdCard, LayoutDashboard, LogOut, Settings, Shield, Paintbrush } from "lucide-react";
+import { CalendarDays, IdCard, LayoutDashboard, LogOut, Settings, Shield, Paintbrush } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -11,10 +11,11 @@ const items = [
   { href: "/dashboard/settings", label: "Profile", Icon: Settings }
 ];
 
-export function DashboardNav({ isAdmin }: { isAdmin: boolean }) {
+export function DashboardNav({ isAdmin, isOrganizer }: { isAdmin: boolean; isOrganizer: boolean }) {
   const path = usePathname();
   const router = useRouter();
-  const all = isAdmin ? [...items, { href: "/admin", label: "Admin", Icon: Shield }] : items;
+  const base = isOrganizer ? [...items, { href: "/dashboard/events", label: "Events", Icon: CalendarDays }] : items;
+  const all = isAdmin ? [...base, { href: "/admin", label: "Admin", Icon: Shield }] : base;
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });

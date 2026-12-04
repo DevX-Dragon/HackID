@@ -11,7 +11,7 @@ export const GET = route(async (req) => {
   const page = Math.max(1, Math.min(500, Number(url.searchParams.get("page") ?? 1) || 1));
   let query = db()
     .from("profiles")
-    .select("id, display_name, username, email, slack_id, hackclub_identity_id, created_at, last_login_at, memberships(hackid, provider_verification_status, membership_status, last_synced_at), verification_records(verification_status), public_profiles(is_public)", { count: "exact" });
+    .select("id, display_name, username, email, slack_id, hackclub_identity_id, created_at, last_login_at, memberships(hackid, provider_verification_status, membership_status, last_synced_at), verification_records(verification_status), public_profiles(is_public, show_in_directory, featured_at)", { count: "exact" });
   if (q) query = query.or(`display_name.ilike.%${q}%,username.ilike.%${q}%,slack_id.ilike.%${q}%,email.ilike.%${q}%`);
   const from = (page - 1) * 25;
   const { data, count, error } = await query.order("created_at", { ascending: false }).range(from, from + 24);

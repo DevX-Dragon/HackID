@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
-import { VerificationBadge } from "@/components/card/verification-badge";
+import { Search, Sparkles, UserPlus } from "lucide-react";
+import { MemberCard } from "@/components/members/member-card";
 import { SiteFooter, SiteHeader } from "@/components/site/header";
 import { Notice } from "@/components/ui/panel";
-import { countryFlag, countryList, countryName } from "@/lib/countries";
+import { countryList } from "@/lib/countries";
 import { isConfigured } from "@/lib/env";
-import { listPublicMembers } from "@/lib/members";
+import { listFeaturedMembers, listPublicMembers, listRecentMembers } from "@/lib/members";
 import { membersQuerySchema } from "@/lib/schemas";
-import { initials } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Explore members" };
@@ -18,6 +17,11 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
   const query = parsed.success ? parsed.data : { page: 1 };
   const configured = isConfigured();
   const result = configured ? await listPublicMembers(query as any).catch(() => null) : null;
+  // Featured / recent only on the plain landing view (no search, filters or page > 1).
+  const landing = configured && Object.keys(clean).length === 0;
+  const [featured, recent] = landing
+    ? await Promise.all([listFeaturedMembers(6).catch(() => []), listRecentMembers(6).catch(() => [])])
+    : [[], []];
   const countries = countryList();
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const page = (query as any).page as number;
@@ -36,9 +40,9 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
 
         <form className="mt-7 grid gap-3 rounded-card bg-surface p-4 shadow-card sm:grid-cols-[2fr_1.2fr_1fr_1fr_auto]" role="search">
           <label className="relative">
-            <span className="sr-only">Search by name or username</span>
+            <span className="sr-only">Search by name, username or HackID</span>
             <Search size={18} className="pointer-events-none absolute left-4 top-3.5 text-sub" aria-hidden />
-            <input name="q" defaultValue={searchParams.q} placeholder="Search name or username" className="h-11 w-full rounded-ctl border border-line bg-bg pl-11 pr-4" />
+            <input name="q" defaultValue={searchParams.q} placeholder="Search name, username or HackID" className="h-11 w-full rounded-ctl border border-line bg-bg pl-11 pr-4" />
           </label>
           <select name="country" defaultValue={searchParams.country ?? ""} aria-label="Country" className="h-11 rounded-ctl border border-line bg-bg px-3">
             <option value="">All countries</option>
@@ -49,7 +53,25 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
           <button className="h-11 rounded-full bg-red px-6 font-semibold text-white">Search</button>
         </form>
 
-        <div className="mt-8">
+        {featured.length > 0 && (
+          <section className="mt-10" aria-labelledby="featured-heading">
+            <h2 id="featured-heading" className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Sparkles size={20} className="text-red" aria-hidden /> Featured builders</h2>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {featured.map((m) => <li key={m.username}><MemberCard m={m} featured /></li>)}
+            </ul>
+          </section>
+        )}
+        {recent.length > 0 && (
+          <section className="mt-10" aria-labelledby="recent-heading">
+            <h2 id="recent-heading" className="flex items-center gap-2 text-2xl font-bold tracking-tight"><UserPlus size={20} className="text-red" aria-hidden /> Recently joined</h2>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recent.map((m) => <li key={m.username}><MemberCard m={m} /></li>)}
+            </ul>
+          </section>
+        )}
+
+        <div className="mt-10">
+          {landing && result && result.members.length > 0 && <h2 className="mb-4 text-2xl font-bold tracking-tight">All members</h2>}
           {!configured && <Notice tone="warn" title="Configuration required">Connect Supabase to list members.</Notice>}
           {configured && !result && <Notice tone="error" title="Couldn't load members">Try again in a moment.</Notice>}
           {result && result.members.length === 0 && (
@@ -60,28 +82,7 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
           )}
           {result && result.members.length > 0 && (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {result.members.map((m) => (
-                <li key={m.username}>
-                  <Link href={`/u/${m.username}`} className="block h-full rounded-card bg-surface p-6 shadow-card transition-transform hover:-translate-y-0.5">
-                    <div className="flex items-center gap-4">
-                      {m.avatar_url ? (
-                        <img src={m.avatar_url} alt="" loading="lazy" className="h-16 w-16 rounded-2xl object-cover" />
-                      ) : (
-                        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-raised text-xl font-bold text-sub">{initials(m.display_name)}</div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="truncate text-lg font-semibold">{m.display_name}</div>
-                        <div className="truncate text-sm text-sub">@{m.username}{m.country ? ` · ${countryFlag(m.country)} ${countryName(m.country)}` : ""}</div>
-                      </div>
-                    </div>
-                    {m.bio && <p className="mt-4 line-clamp-2 text-sm">{m.bio}</p>}
-                    {m.skills.length > 0 && (
-                      <ul className="mt-4 flex flex-wrap gap-1.5">{m.skills.slice(0, 4).map((s) => <li key={s} className="rounded-full bg-raised px-2.5 py-0.5 text-xs">{s}</li>)}</ul>
-                    )}
-                    <div className="mt-4"><VerificationBadge status={m.verification} size="sm" /></div>
-                  </Link>
-                </li>
-              ))}
+              {result.members.map((m) => <li key={m.username}><MemberCard m={m} /></li>)}
             </ul>
           )}
           {pages > 1 && (

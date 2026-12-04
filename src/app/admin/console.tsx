@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, EyeOff, Search } from "lucide-react";
+import { Eye, EyeOff, Search, Sparkles } from "lucide-react";
 import { VerificationBadge } from "@/components/card/verification-badge";
 import { Button } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/panel";
@@ -88,6 +88,11 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
                     <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/visibility`, { is_public: !pub?.is_public })}>
                       {pub?.is_public ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />} {pub?.is_public ? "Hide" : "Unhide"}
                     </Button>
+                    {role === "admin" && (pub?.featured_at || (pub?.is_public && pub?.show_in_directory && rec?.verification_status !== "revoked")) && (
+                      <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/featured`, { featured: !pub?.featured_at })}>
+                        <Sparkles size={15} aria-hidden /> {pub?.featured_at ? "Unfeature" : "Feature"}
+                      </Button>
+                    )}
                     {role === "admin" && (
                       rec?.verification_status === "revoked" ? (
                         <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/verification`, { action: "restore" })}>Restore HackID</Button>

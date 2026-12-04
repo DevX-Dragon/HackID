@@ -8,3 +8,4 @@ next-env.d.ts
 .vercel
 coverage
 launch-assets/HackID_Launch.mp4
+.env*

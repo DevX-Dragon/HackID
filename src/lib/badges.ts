@@ -72,6 +72,35 @@ export async function getBadgeHistory(profileId: string) {
   return (data ?? []).map((e: any) => ({ id: e.id, action: e.action, source: e.source, actor: e.actor_username, note: e.note, at: e.created_at, badge: one<any>(e.badge_definitions)?.name ?? "" }));
 }
 
+/** auto_config for the event_attendance rule: {"min_events": N}. */
+export function parseMinEvents(config: unknown): number | null {
+  const n = (config as { min_events?: unknown } | null)?.min_events;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 100 ? n : null;
+}
+
+/** Members with at least `min` real check-ins who haven't been revoked. */
+async function attendeeIds(min: number, only?: string): Promise<string[]> {
+  let ids: string[] = [];
+  if (only) {
+    const { count } = await db().from("event_attendance").select("id", { count: "exact", head: true }).eq("profile_id", only);
+    ids = (count ?? 0) >= min ? [only] : [];
+  } else {
+    const counts = new Map<string, number>();
+    for (let from = 0; ; from += 1000) {
+      const { data } = await db().from("event_attendance").select("profile_id").order("id").range(from, from + 999);
+      for (const r of data ?? []) counts.set(r.profile_id as string, (counts.get(r.profile_id as string) ?? 0) + 1);
+      if (!data || data.length < 1000) break;
+    }
+    ids = [...counts].filter(([, c]) => c >= min).map(([id]) => id);
+  }
+  const blocked = new Set<string>();
+  for (const part of chunk(ids, 150)) {
+    const { data } = await db().from("verification_records").select("profile_id").eq("verification_status", "revoked").in("profile_id", part);
+    for (const r of data ?? []) blocked.add(r.profile_id as string);
+  }
+  return ids.filter((id) => !blocked.has(id));
+}
+
 /** Member ids that satisfy the early_member rule: among the first N members to join AND provider-verified. */
 async function earlyMemberIds(limitN: number, only?: string): Promise<string[]> {
   const { data: first } = await db().from("memberships").select("profile_id").order("member_since", { ascending: true }).order("hackid", { ascending: true }).limit(limitN);
@@ -99,6 +128,9 @@ export async function awardVerifiedBadges(opts: { profileId?: string } = {}): Pr
     if (d.auto_rule === "early_member") {
       const n = parseEarlyLimit(d.auto_config);
       if (n) ids = await earlyMemberIds(n, opts.profileId);
+    } else if (d.auto_rule === "event_attendance") {
+      const n = parseMinEvents(d.auto_config);
+      if (n) ids = await attendeeIds(n, opts.profileId);
     }
     for (const part of chunk(ids, 100)) {
       const { data: inserted, error: e } = await db()

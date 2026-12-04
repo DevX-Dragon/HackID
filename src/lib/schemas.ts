@@ -83,6 +83,38 @@ export const awardActionSchema = z
   .object({ action: z.enum(["revoke", "restore"]), reason: z.string().trim().max(200).nullable().optional() })
   .strict();
 
+const isoDate = z.string().datetime({ offset: true });
+
+export const eventCreateSchema = z
+  .object({
+    title: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(1000).nullable().optional(),
+    location: z.string().trim().max(120).nullable().optional(),
+    starts_at: isoDate,
+    ends_at: isoDate.nullable().optional(),
+    require_verified: z.boolean().optional()
+  })
+  .strict()
+  .refine((v) => !v.ends_at || new Date(v.ends_at) > new Date(v.starts_at), { message: "End must be after start", path: ["ends_at"] });
+
+export const eventPatchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(1000).nullable(),
+    location: z.string().trim().max(120).nullable(),
+    starts_at: isoDate,
+    ends_at: isoDate.nullable(),
+    status: z.enum(["draft", "open", "closed"]),
+    require_verified: z.boolean()
+  })
+  .partial()
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, "Nothing to update");
+
+export const checkInSchema = z.object({ code: z.string().trim().min(8).max(300) }).strict();
+export const manualCheckInSchema = z.object({ profile_id: z.string().uuid() }).strict();
+export const organizerSchema = z.object({ organizer: z.boolean() }).strict();
+
 export const featuredSchema = z.object({ featured: z.boolean() }).strict();
 
 export const reportSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();

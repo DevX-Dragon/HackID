@@ -69,6 +69,8 @@ export async function setRevoked(profileId: string, revoked: boolean) {
   if (revoked) {
     await db().from("verification_records").update({ verification_status: "revoked", verified_at: null }).eq("profile_id", profileId);
     await db().from("memberships").update({ membership_status: "suspended" }).eq("profile_id", profileId);
+    // Outstanding check-in codes die with the credential.
+    await db().from("checkin_tokens").delete().eq("profile_id", profileId);
   } else {
     await db().from("memberships").update({ membership_status: "active" }).eq("profile_id", profileId);
     const next = toDisplayStatus(m.provider_verification_status as ProviderStatus);

@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { db, must } from "./db";
 import type { HcaIdentity } from "./hca";
 import { memo } from "./memo";
+import { touchWalletPass } from "./wallet/service";
 import { awardVerifiedBadges, getMemberBadges } from "./badges";
 import { cleanTerm, hackIdFragment } from "./search";
 import type { ProfilePatch } from "./schemas";
@@ -225,6 +226,7 @@ export async function updateProfile(profileId: string, patch: ProfilePatch) {
     const r = await db().from("public_profiles").update(pubPatch).eq("profile_id", profileId);
     if (r.error) throw new Error(r.error.message);
   }
+  if (rest.display_name !== undefined) await touchWalletPass(profileId);
   await logActivity(profileId, "profile_updated");
   return { ok: true as const };
 }
@@ -232,6 +234,7 @@ export async function updateProfile(profileId: string, patch: ProfilePatch) {
 export async function updateCard(profileId: string, patch: Record<string, unknown>) {
   const r = await db().from("card_customizations").update(patch).eq("profile_id", profileId);
   if (r.error) throw new Error(r.error.message);
+  await touchWalletPass(profileId);
   await logActivity(profileId, "card_updated");
 }
 

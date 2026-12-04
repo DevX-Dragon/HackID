@@ -1,7 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Download, Loader2, Paintbrush, QrCode, Share2 } from "lucide-react";
+import { Check, Copy, Download, Loader2, Paintbrush, QrCode, Share2, Wallet } from "lucide-react";
 import { toPng } from "html-to-image";
 import { CardFrame } from "@/components/card/card-frame";
 import { CARD_H, CARD_W, IdCard } from "@/components/card/id-card";
@@ -9,7 +9,9 @@ import { useAvatarData } from "@/components/card/use-avatar-data";
 import { Button, linkButtonClass } from "@/components/ui/button";
 import type { CardData } from "@/types";
 
-export function IdActions({ card, publicUrl }: { card: CardData; publicUrl: string }) {
+export function IdActions({ card, publicUrl, walletEnabled = false }: { card: CardData; publicUrl: string; walletEnabled?: boolean }) {
+  const [apple, setApple] = useState(false);
+  useEffect(() => setApple(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)), []);
   const avatar = useAvatarData(!!card.avatarUrl, card.avatarUrl);
   const data = { ...card, avatarUrl: card.avatarUrl ? avatar : null };
   const exportRef = useRef<HTMLDivElement>(null);
@@ -66,6 +68,11 @@ export function IdActions({ card, publicUrl }: { card: CardData; publicUrl: stri
         <Button variant="secondary" onClick={copy}>
           {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />} {copied ? "Copied" : "Copy profile link"}
         </Button>
+        {walletEnabled && apple && (
+          <a href="/api/wallet/pass" className={linkButtonClass("primary")}>
+            <Wallet size={18} aria-hidden /> Add to Apple Wallet
+          </a>
+        )}
         <Link href="/dashboard/checkin" className={linkButtonClass("secondary")}>
           <QrCode size={18} aria-hidden /> Event check-in code
         </Link>

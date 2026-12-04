@@ -1,5 +1,6 @@
 import { decrypt, encrypt, randomToken, sha256 } from "./crypto";
 import { db } from "./db";
+import { touchWalletPass } from "./wallet/service";
 import { appUrl } from "./env";
 import { fetchIdentity, type ProviderStatus } from "./hca";
 import { getValidAccessToken } from "./session";
@@ -48,6 +49,7 @@ export async function applyProviderStatus(profileId: string, status: ProviderSta
       verified_at: next === "verified" ? rec.verified_at ?? now : null
     })
     .eq("profile_id", profileId);
+  if (next !== rec.verification_status) await touchWalletPass(profileId);
 }
 
 export async function syncVerification(profileId: string, sessionId: string) {
@@ -60,6 +62,14 @@ export async function syncVerification(profileId: string, sessionId: string) {
 }
 
 export async function setRevoked(profileId: string, revoked: boolean) {
+  try {
+    return await setRevokedInner(profileId, revoked);
+  } finally {
+    await touchWalletPass(profileId);
+  }
+}
+
+async function setRevokedInner(profileId: string, revoked: boolean) {
   const { data: m } = await db()
     .from("memberships")
     .select("provider_verification_status")

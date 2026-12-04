@@ -9,6 +9,7 @@ import { Notice, Panel } from "@/components/ui/panel";
 import { Switch } from "@/components/ui/switch";
 import { countryList } from "@/lib/countries";
 import type { PublicProfileSettings } from "@/types";
+import { BadgeCard, type BadgeView } from "@/components/badges/badge-chip";
 import { ProjectRow, type Project } from "./project-row";
 
 interface Initial {
@@ -26,13 +27,14 @@ interface Initial {
 
 const tags = (v: string) => [...new Set(v.split(",").map((t) => t.trim()).filter(Boolean))];
 
-export function SettingsForm({ initial, pub, projects: initialProjects, slackId, hackid, appUrl, coverUrl }: { initial: Initial; pub: PublicProfileSettings & { username?: string }; projects: Project[]; slackId: string | null; hackid: string; appUrl: string; coverUrl: string | null }) {
+export function SettingsForm({ initial, pub, projects: initialProjects, slackId, hackid, appUrl, coverUrl, badges }: { initial: Initial; pub: PublicProfileSettings & { username?: string }; projects: Project[]; slackId: string | null; hackid: string; appUrl: string; coverUrl: string | null; badges: BadgeView[] }) {
   const router = useRouter();
   const [f, setF] = useState(initial);
   const [p, setP] = useState<PublicProfileSettings>({
     is_public: pub.is_public, show_slack: pub.show_slack, show_country: pub.show_country, show_bio: pub.show_bio,
     show_skills: pub.show_skills, show_interests: pub.show_interests, show_projects: pub.show_projects, show_avatar: pub.show_avatar,
-    show_in_directory: pub.show_in_directory ?? true
+    show_in_directory: pub.show_in_directory ?? true,
+    show_badges: pub.show_badges ?? true
   });
   const [cover, setCover] = useState(coverUrl);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -173,6 +175,7 @@ export function SettingsForm({ initial, pub, projects: initialProjects, slackId,
           <Switch label="Show country" checked={p.show_country} onChange={(v) => setP({ ...p, show_country: v })} />
           <Switch label="Show skills" checked={p.show_skills} onChange={(v) => setP({ ...p, show_skills: v })} />
           <Switch label="Show interests" checked={p.show_interests} onChange={(v) => setP({ ...p, show_interests: v })} />
+          <Switch label="Show badges" description="Badges on your public profile and in community activity." checked={p.show_badges} onChange={(v) => setP({ ...p, show_badges: v })} />
           <Switch label="Show projects" checked={p.show_projects} onChange={(v) => setP({ ...p, show_projects: v })} />
           <Switch label="Show Slack ID" description="Off by default. Anyone viewing your public profile could see it." checked={p.show_slack} onChange={(v) => setP({ ...p, show_slack: v })} disabled={!slackId} />
         </div>
@@ -183,6 +186,15 @@ export function SettingsForm({ initial, pub, projects: initialProjects, slackId,
       <Button onClick={save} disabled={busy}>
         {busy && <Loader2 className="animate-spin" size={18} />} Save profile
       </Button>
+
+      <Panel className="space-y-4">
+        <h2 className="text-lg font-semibold">Your badges</h2>
+        {badges.length === 0 ? (
+          <p className="text-sm text-sub">No badges yet. Badges are either verified automatically from HackID data or awarded by the HackID team, and show up here when you earn one.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">{badges.map((b) => <li key={b.id}><BadgeCard b={b} /></li>)}</ul>
+        )}
+      </Panel>
 
       <Panel className="space-y-4">
         <h2 className="text-lg font-semibold">Projects</h2>

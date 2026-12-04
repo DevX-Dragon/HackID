@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Eye, EyeOff, Search, Sparkles } from "lucide-react";
+import { Award, Eye, EyeOff, Search, Sparkles } from "lucide-react";
 import { VerificationBadge } from "@/components/card/verification-badge";
 import { Button } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/panel";
 import { formatDate } from "@/lib/utils";
 import { providerLabels } from "@/lib/labels";
+import { AuditTab, BadgesTab, MemberBadges } from "./admin-extras";
 import type { VerificationDisplay } from "@/types";
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
 
 export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
-  const [tab, setTab] = useState<"members" | "reports">("members");
+  const [tab, setTab] = useState<"members" | "reports" | "badges" | "audit">("members");
+  const [openBadges, setOpenBadges] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [data, setData] = useState<any>(null);
   const [reports, setReports] = useState<any[]>([]);
@@ -55,7 +57,7 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
       {error && <Notice tone="error" title={error} />}
 
       <div className="inline-flex rounded-full bg-raised p-1" role="tablist">
-        {(["members", "reports"] as const).map((t) => (
+        {((role === "admin" ? ["members", "reports", "badges", "audit"] : ["members", "reports"]) as ("members" | "reports" | "badges" | "audit")[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-full px-5 py-1.5 text-sm font-semibold capitalize ${tab === t ? "bg-surface shadow" : "text-sub"}`}>{t}</button>
         ))}
       </div>
@@ -88,6 +90,11 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
                     <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/visibility`, { is_public: !pub?.is_public })}>
                       {pub?.is_public ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />} {pub?.is_public ? "Hide" : "Unhide"}
                     </Button>
+                    {role === "admin" && (
+                      <Button size="sm" variant="secondary" onClick={() => setOpenBadges(openBadges === m.id ? null : m.id)} aria-expanded={openBadges === m.id}>
+                        <Award size={15} aria-hidden /> Badges
+                      </Button>
+                    )}
                     {role === "admin" && (pub?.featured_at || (pub?.is_public && pub?.show_in_directory && rec?.verification_status !== "revoked")) && (
                       <Button size="sm" variant="secondary" onClick={() => post(`/api/admin/members/${m.id}/featured`, { featured: !pub?.featured_at })}>
                         <Sparkles size={15} aria-hidden /> {pub?.featured_at ? "Unfeature" : "Feature"}
@@ -101,6 +108,7 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
                       )
                     )}
                   </div>
+                  {role === "admin" && openBadges === m.id && <MemberBadges memberId={m.id} />}
                 </div>
               );
             })}
@@ -108,6 +116,9 @@ export function AdminConsole({ role }: { role: "moderator" | "admin" }) {
           </div>
         </Panel>
       )}
+
+      {tab === "badges" && role === "admin" && <BadgesTab />}
+      {tab === "audit" && role === "admin" && <AuditTab />}
 
       {tab === "reports" && (
         <Panel className="!p-4 sm:!p-6">

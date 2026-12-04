@@ -1,3 +1,4 @@
+import { getMemberBadges } from "@/lib/badges";
 import { getOverview } from "@/lib/members";
 import { requirePageSession } from "@/lib/page-auth";
 import { appUrl } from "@/lib/env";
@@ -7,7 +8,7 @@ export const metadata = { title: "Profile" };
 
 export default async function SettingsPage() {
   const s = await requirePageSession();
-  const o = await getOverview(s.profileId);
+  const [o, badges] = await Promise.all([getOverview(s.profileId), getMemberBadges(s.profileId)]);
   return (
     <SettingsForm
       appUrl={appUrl()}
@@ -26,6 +27,7 @@ export default async function SettingsPage() {
         mastodon: o.profile.social_links?.mastodon ?? ""
       }}
       coverUrl={o.profile.cover_url ?? null}
+      badges={badges.map((b) => ({ id: b.id, name: b.badge.name, description: b.badge.description, icon: b.badge.icon, color: b.badge.color, source: b.source, issued_at: b.issued_at }))}
       pub={o.pub}
       projects={o.projects as any}
     />

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Search, Sparkles, UserPlus } from "lucide-react";
+import { CommunityActivity, Highlights } from "@/components/members/community-activity";
 import { MemberCard } from "@/components/members/member-card";
 import { SiteFooter, SiteHeader } from "@/components/site/header";
 import { Notice } from "@/components/ui/panel";
 import { countryList } from "@/lib/countries";
 import { isConfigured } from "@/lib/env";
+import { getCommunityHighlights, listRecentBadges, listRecentProjects } from "@/lib/community";
 import { listFeaturedMembers, listPublicMembers, listRecentMembers } from "@/lib/members";
 import { membersQuerySchema } from "@/lib/schemas";
 
@@ -19,9 +21,15 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
   const result = configured ? await listPublicMembers(query as any).catch(() => null) : null;
   // Featured / recent only on the plain landing view (no search, filters or page > 1).
   const landing = configured && Object.keys(clean).length === 0;
-  const [featured, recent] = landing
-    ? await Promise.all([listFeaturedMembers(6).catch(() => []), listRecentMembers(6).catch(() => [])])
-    : [[], []];
+  const [featured, recent, projects, badges, highlights] = landing
+    ? await Promise.all([
+        listFeaturedMembers(6).catch(() => []),
+        listRecentMembers(6).catch(() => []),
+        listRecentProjects(6).catch(() => []),
+        listRecentBadges(8).catch(() => []),
+        getCommunityHighlights().catch(() => null)
+      ])
+    : [[], [], [], [], null];
   const countries = countryList();
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const page = (query as any).page as number;
@@ -37,6 +45,8 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
       <main className="mx-auto max-w-6xl px-5 pb-10 pt-4">
         <h1 className="text-4xl font-bold tracking-tight">Explore members</h1>
         <p className="mt-2 text-sub">Only members who chose to make their profile public appear here.</p>
+
+        {highlights && <Highlights h={highlights} />}
 
         <form className="mt-7 grid gap-3 rounded-card bg-surface p-4 shadow-card sm:grid-cols-[2fr_1.2fr_1fr_1fr_auto]" role="search">
           <label className="relative">
@@ -69,6 +79,8 @@ export default async function Explore({ searchParams }: { searchParams: Record<s
             </ul>
           </section>
         )}
+
+        <CommunityActivity projects={projects} badges={badges} />
 
         <div className="mt-10">
           {landing && result && result.members.length > 0 && <h2 className="mb-4 text-2xl font-bold tracking-tight">All members</h2>}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Github, Globe, Link2, MapPin } from "lucide-react";
+import { BadgeCard } from "@/components/badges/badge-chip";
 import { CardFrame } from "@/components/card/card-frame";
 import { IdCard } from "@/components/card/id-card";
 import { VerificationBadge } from "@/components/card/verification-badge";
@@ -101,6 +102,15 @@ export default async function PublicProfile({ params }: { params: { username: st
             <p className="mt-4 text-sm text-sub">Scan the QR code to see this member&apos;s live verification status.</p>
           </section>
         </div>
+
+        {p.badges.length > 0 && (
+          <section className="mt-14" aria-labelledby="badges-heading">
+            <h2 id="badges-heading" className="text-2xl font-bold tracking-tight">Badges</h2>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+              {p.badges.map((b) => <li key={b.id}><BadgeCard b={b} /></li>)}
+            </ul>
+          </section>
+        )}
 
         {p.projects.length > 0 && (
           <section className="mt-14">
